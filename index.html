@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>R&D Tracker — NationsGlory</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:      #f5f4f0;
+    --surface: #ffffff;
+    --border:  #e8e6e1;
+    --border2: #ccc9c2;
+    --text:    #1a1917;
+    --sub:     #7c7972;
+    --red:     #dc2626;
+    --red-l:   #fff5f5;
+    --green:   #16a34a;
+    --green-l: #f0fdf4;
+    --r: 10px;
+    --sh:   0 1px 3px rgba(0,0,0,.07), 0 1px 2px rgba(0,0,0,.04);
+    --sh-m: 0 4px 14px rgba(0,0,0,.08), 0 2px 4px rgba(0,0,0,.04);
+
+    /* Per-country colors — overridden by .tab-socotra / .tab-suede context */
+    --accent:   #2563eb;
+    --accent-l: #eff4ff;
+  }
+
+  /* Country accent overrides */
+  [data-country="socotra"] { --accent: #d97706; --accent-l: #fffbeb; }
+  [data-country="suede"]   { --accent: #2563eb; --accent-l: #eff4ff; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 40px 20px 80px;
+  }
+
+  .wrap { max-width: 700px; margin: 0 auto; }
+
+  /* HEADER */
+  .header { margin-bottom: 28px; }
+  .header h1 { font-size: 21px; font-weight: 600; letter-spacing: -.3px; }
+  .header h1 em { font-style: normal; color: #2563eb; }
+  .header p { font-size: 13px; color: var(--sub); margin-top: 3px; }
+
+  /* TABS */
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .tab-btn {
+    padding: 14px 20px;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--r);
+    cursor: pointer;
+    text-align: left;
+    transition: all .18s;
+    box-shadow: var(--sh);
+  }
+
+  .tab-btn:hover { border-color: var(--border2); box-shadow: var(--sh-m); }
+
+  .tab-btn.active[data-country="socotra"] {
+    border-color: #d97706;
+    background: #fffdf7;
+    box-shadow: 0 0 0 3px rgba(217,119,6,.1);
+  }
+  .tab-btn.active[data-country="suede"] {
+    border-color: #2563eb;
+    background: #f8faff;
+    box-shadow: 0 0 0 3px rgba(37,99,235,.1);
+  }
+
+  .tab-flag { font-size: 22px; line-height: 1; margin-bottom: 6px; display: block; }
+
+  .tab-name {
+    font-size: 15px;
+    font-weight: 600;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .tab-btn[data-country="socotra"] .tab-name { color: #92400e; }
+  .tab-btn[data-country="suede"]   .tab-name { color: #1e40af; }
+  .tab-btn.active[data-country="socotra"] .tab-name { color: #b45309; }
+  .tab-btn.active[data-country="suede"]   .tab-name { color: #1d4ed8; }
+
+  .tab-sub {
+    font-size: 11px;
+    color: var(--sub);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* PANEL */
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadein .2s ease; }
+  @keyframes fadein { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+
+  /* STATS BAR */
+  .stats {
+    display: grid;
+    grid-template-columns: 68px 1px 68px 1px 1fr;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    margin-bottom: 10px;
+    box-shadow: var(--sh);
+  }
+
+  .stat { text-align: center; }
+  .stat-v { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; color: var(--text); display: block; line-height: 1; }
+  .stat-l { font-size: 11px; color: var(--sub); margin-top: 3px; display: block; }
+  .sdiv { width: 1px; height: 32px; background: var(--border); margin: 0 16px; }
+
+  .prog-wrap { padding-left: 4px; }
+  .prog-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .prog-lbl { font-size: 12px; color: var(--sub); font-weight: 500; }
+  .prog-pct { font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; color: var(--accent); }
+  .prog-pct.full { color: var(--green); }
+
+  .track { height: 5px; background: var(--border); border-radius: 99px; overflow: hidden; }
+  .track-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s cubic-bezier(.4,0,.2,1); }
+  .track-fill.green { background: var(--green); }
+
+  /* SYNC NOTICE */
+  .sync-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--sub);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 10px 16px;
+    margin-bottom: 10px;
+  }
+  .sync-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    flex-shrink: 0;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; } 50% { opacity:.4; }
+  }
+
+  /* ADD FORM */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 18px 20px;
+    box-shadow: var(--sh);
+    margin-bottom: 0;
+  }
+
+  .card-label {
+    font-size: 11px; font-weight: 600; color: var(--sub);
+    text-transform: uppercase; letter-spacing: .8px; margin-bottom: 12px;
+  }
+
+  .form-row { display: flex; gap: 8px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 5px; flex: 1; }
+  .field.fq { flex: 0 0 108px; }
+
+  .field label { font-size: 11px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: .6px; }
+
+  .field input {
+    height: 38px; padding: 0 11px;
+    border: 1.5px solid var(--border); border-radius: 7px;
+    background: var(--bg); font-family: 'DM Sans', sans-serif;
+    font-size: 14px; color: var(--text); outline: none;
+    transition: border-color .15s, box-shadow .15s; width: 100%;
+  }
+  .field input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(0,0,0,.06); }
+  .field input::placeholder { color: #bfbbb4; }
+
+  .btn-add {
+    height: 38px; padding: 0 16px;
+    background: var(--accent); color: #fff; border: none; border-radius: 7px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: filter .15s, transform .1s; flex-shrink: 0;
+  }
+  .btn-add:hover { filter: brightness(1.1); }
+  .btn-add:active { transform: scale(.97); }
+
+  /* LIST */
+  .list-head { display: flex; align-items: center; justify-content: space-between; margin: 20px 0 8px; }
+  .list-lbl { font-size: 11px; font-weight: 600; color: var(--sub); text-transform: uppercase; letter-spacing: .8px; }
+  .list-cnt { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--sub); background: var(--border); padding: 2px 8px; border-radius: 99px; }
+
+  .items { display: flex; flex-direction: column; gap: 7px; }
+
+  /* ITEM */
+  .item {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: var(--r); padding: 14px 16px;
+    box-shadow: var(--sh); transition: border-color .18s, box-shadow .18s;
+    animation: appear .22s ease;
+  }
+  @keyframes appear { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+  .item:hover { border-color: var(--border2); box-shadow: var(--sh-m); }
+  .item.done { border-color: #bbf7d0; background: var(--green-l); }
+
+  .item-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .item-name { flex:1; min-width:0; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .badge { display:none; font-size:10px; font-weight:600; color:var(--green); background:#dcfce7; border:1px solid #bbf7d0; padding:2px 8px; border-radius:99px; flex-shrink:0; }
+  .item.done .badge { display:inline-block; }
+
+  .item-frac { font-family:'DM Mono',monospace; font-size:12px; color:var(--sub); flex-shrink:0; }
+  .item-frac .fv { color:var(--text); font-weight:500; }
+  .item.done .item-frac .fv { color:var(--green); }
+
+  .item-pct { font-family:'DM Mono',monospace; font-size:13px; font-weight:500; color:var(--accent); min-width:38px; text-align:right; flex-shrink:0; }
+  .item.done .item-pct { color:var(--green); }
+
+  .btn-del { width:28px; height:28px; background:none; border:1.5px solid var(--border); border-radius:6px; color:var(--sub); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all .15s; }
+  .btn-del:hover { border-color:var(--red); color:var(--red); background:var(--red-l); }
+
+  .item-bar { margin-bottom: 10px; }
+
+  .item-ctrl { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+  .ctrl-lbl { font-size:11px; color:var(--sub); font-weight:500; margin-right:2px; }
+
+  .step { height:30px; padding:0 9px; background:var(--bg); border:1.5px solid var(--border); border-radius:6px; font-family:'DM Sans',sans-serif; font-size:13px; font-weight:600; color:var(--sub); cursor:pointer; transition:all .15s; }
+  .step:hover { border-color:var(--accent); color:var(--accent); background:var(--accent-l); }
+  .step.minus:hover { border-color:var(--border2); color:var(--text); background:var(--bg); }
+
+  .fi { height:30px; width:76px; padding:0 9px; border:1.5px solid var(--border); border-radius:6px; background:var(--bg); font-family:'DM Mono',monospace; font-size:13px; color:var(--text); text-align:center; outline:none; transition:border-color .15s, box-shadow .15s; }
+  .fi:focus { border-color:var(--accent); background:#fff; box-shadow:0 0 0 3px rgba(0,0,0,.05); }
+
+  /* INLINE CONFIRM */
+  .del-confirm { display:none; align-items:center; gap:8px; margin-top:10px; padding:10px 12px; background:var(--red-l); border:1.5px solid #fecaca; border-radius:7px; }
+  .del-confirm.visible { display:flex; animation:appear .15s ease; }
+  .del-confirm-msg { font-size:13px; color:var(--red); font-weight:500; flex:1; }
+  .btn-cyes { height:28px; padding:0 12px; background:var(--red); color:#fff; border:none; border-radius:6px; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; cursor:pointer; transition:background .15s; }
+  .btn-cyes:hover { background:#b91c1c; }
+  .btn-cno { height:28px; padding:0 12px; background:none; color:var(--sub); border:1.5px solid var(--border); border-radius:6px; font-family:'DM Sans',sans-serif; font-size:12px; font-weight:600; cursor:pointer; transition:all .15s; }
+  .btn-cno:hover { border-color:var(--border2); color:var(--text); }
+
+  /* EMPTY */
+  .empty { text-align:center; padding:44px 20px; background:var(--surface); border:1.5px dashed var(--border); border-radius:var(--r); }
+  .empty-ico { font-size:28px; margin-bottom:10px; }
+  .empty p { font-size:13px; color:var(--sub); line-height:1.65; }
+
+  /* LOADING */
+  .loading { text-align:center; padding:32px; color:var(--sub); font-size:13px; }
+  .spinner { display:inline-block; width:18px; height:18px; border:2px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:spin .7s linear infinite; margin-right:8px; vertical-align:middle; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  /* TOAST */
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(16px); background:#1a1917; color:#fff; font-size:13px; font-weight:500; padding:9px 18px; border-radius:8px; box-shadow:var(--sh-m); opacity:0; pointer-events:none; transition:all .22s; white-space:nowrap; z-index:999; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  @media(max-width:500px) {
+    .form-row { flex-wrap:wrap; }
+    .field.fq { flex:1 0 90px; }
+    .stats { grid-template-columns:56px 1px 56px 1px 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <h1>R&amp;D <em>Tracker</em></h1>
+    <p>NationsGlory — Suivi de ressources partagé</p>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" data-country="socotra" onclick="switchTab('socotra')">
+      <span class="tab-flag">🌴</span>
+      <span class="tab-name">Socotra</span>
+      <span class="tab-sub" id="tab-sub-socotra">chargement…</span>
+    </button>
+    <button class="tab-btn" data-country="suede" onclick="switchTab('suede')">
+      <span class="tab-flag">🇸🇪</span>
+      <span class="tab-name">Suède</span>
+      <span class="tab-sub" id="tab-sub-suede">chargement…</span>
+    </button>
+  </div>
+
+  <!-- SOCOTRA PANEL -->
+  <div class="panel active" id="panel-socotra" data-country="socotra">
+    <div class="stats">
+      <div class="stat"><span class="stat-v" id="st-socotra-total">—</span><span class="stat-l">Items</span></div>
+      <div class="sdiv"></div>
+      <div class="stat"><span class="stat-v" id="st-socotra-done">—</span><span class="stat-l">Terminés</span></div>
+      <div class="sdiv"></div>
+      <div class="prog-wrap">
+        <div class="prog-head">
+          <span class="prog-lbl">Progression</span>
+          <span class="prog-pct" id="st-socotra-pct">—</span>
+        </div>
+        <div class="track"><div class="track-fill" id="bar-socotra" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="sync-notice"><span class="sync-dot"></span>Données partagées — visibles par tous les membres</div>
+    <div class="card">
+      <div class="card-label">Ajouter un item — Socotra</div>
+      <div class="form-row">
+        <div class="field"><label>Nom de l'item</label><input type="text" id="in-socotra-name" placeholder="ex: Minerai de fer…" /></div>
+        <div class="field fq"><label>Quantité requise</label><input type="number" id="in-socotra-total" placeholder="1000" min="1" /></div>
+        <button class="btn-add" onclick="addItem('socotra')">Ajouter</button>
+      </div>
+    </div>
+    <div class="list-head"><span class="list-lbl">Items</span><span class="list-cnt" id="cnt-socotra">0</span></div>
+    <div class="items" id="items-socotra"><div class="loading"><span class="spinner"></span>Chargement…</div></div>
+  </div>
+
+  <!-- SUÈDE PANEL -->
+  <div class="panel" id="panel-suede" data-country="suede">
+    <div class="stats">
+      <div class="stat"><span class="stat-v" id="st-suede-total">—</span><span class="stat-l">Items</span></div>
+      <div class="sdiv"></div>
+      <div class="stat"><span class="stat-v" id="st-suede-done">—</span><span class="stat-l">Terminés</span></div>
+      <div class="sdiv"></div>
+      <div class="prog-wrap">
+        <div class="prog-head">
+          <span class="prog-lbl">Progression</span>
+          <span class="prog-pct" id="st-suede-pct">—</span>
+        </div>
+        <div class="track"><div class="track-fill" id="bar-suede" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="sync-notice"><span class="sync-dot"></span>Données partagées — visibles par tous les membres</div>
+    <div class="card">
+      <div class="card-label">Ajouter un item — Suède</div>
+      <div class="form-row">
+        <div class="field"><label>Nom de l'item</label><input type="text" id="in-suede-name" placeholder="ex: Bois, Blé…" /></div>
+        <div class="field fq"><label>Quantité requise</label><input type="number" id="in-suede-total" placeholder="1000" min="1" /></div>
+        <button class="btn-add" onclick="addItem('suede')">Ajouter</button>
+      </div>
+    </div>
+    <div class="list-head"><span class="list-lbl">Items</span><span class="list-cnt" id="cnt-suede">0</span></div>
+    <div class="items" id="items-suede"><div class="loading"><span class="spinner"></span>Chargement…</div></div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATE ─────────────────────────────────────────────────────────────────
+const COUNTRIES = ['socotra', 'suede'];
+let state = { socotra: [], suede: [] };
+let activeTab = 'socotra';
+let saveTimer = {};
+
+// ─── STORAGE (shared persistent storage) ──────────────────────────────────
+async function loadCountry(c) {
+  try {
+    const res = await window.storage.get('rd-' + c, true);
+    state[c] = res ? JSON.parse(res.value) : [];
+  } catch {
+    // Key doesn't exist yet or error — start empty
+    state[c] = [];
+  }
+  renderCountry(c);
+}
+
+async function saveCountry(c) {
+  try {
+    await window.storage.set('rd-' + c, JSON.stringify(state[c]), true);
+  } catch (e) {
+    // Fallback: localStorage
+    try { localStorage.setItem('ng-rd-' + c, JSON.stringify(state[c])); } catch {}
+    toast('⚠ Sync impossible, sauvegarde locale');
+  }
+}
+
+function scheduleSave(c) {
+  clearTimeout(saveTimer[c]);
+  saveTimer[c] = setTimeout(() => saveCountry(c), 300);
+}
+
+// ─── TAB ───────────────────────────────────────────────────────────────────
+function switchTab(c) {
+  activeTab = c;
+  COUNTRIES.forEach(cc => {
+    document.getElementById('panel-' + cc).classList.toggle('active', cc === c);
+    document.querySelector(`.tab-btn[data-country="${cc}"]`).classList.toggle('active', cc === c);
+  });
+}
+
+// ─── ADD ───────────────────────────────────────────────────────────────────
+function addItem(c) {
+  const ne = document.getElementById('in-' + c + '-name');
+  const te = document.getElementById('in-' + c + '-total');
+  const name = ne.value.trim();
+  const total = parseInt(te.value);
+  if (!name) { ne.focus(); return; }
+  if (!total || total < 1) { te.focus(); return; }
+  state[c].push({ id: Date.now(), name, total, farmed: 0 });
+  scheduleSave(c);
+  renderCountry(c);
+  toast('Item ajouté ✓');
+  ne.value = ''; te.value = ''; ne.focus();
+}
+
+// ─── DELETE ────────────────────────────────────────────────────────────────
+function delItem(c, id) {
+  const card = document.querySelector(`#items-${c} .item[data-id="${id}"]`);
+  if (!card) return;
+  document.querySelectorAll('.del-confirm.visible').forEach(el => el.classList.remove('visible'));
+  card.querySelector('.del-confirm').classList.add('visible');
+}
+
+function delConfirm(c, id) {
+  state[c] = state[c].filter(i => i.id !== id);
+  scheduleSave(c);
+  renderCountry(c);
+  toast('Item supprimé');
+}
+
+function delCancel(c, id) {
+  const card = document.querySelector(`#items-${c} .item[data-id="${id}"]`);
+  if (card) card.querySelector('.del-confirm').classList.remove('visible');
+}
+
+// ─── FARMED ────────────────────────────────────────────────────────────────
+function setFarmed(c, id, v) {
+  const it = state[c].find(i => i.id === id);
+  if (!it) return;
+  it.farmed = Math.max(0, Math.min(it.total, isNaN(v) ? 0 : v));
+  scheduleSave(c);
+  patchItem(c, id);
+  updateStats(c);
+}
+
+// ─── PATCH (fast update without full re-render) ────────────────────────────
+function patchItem(c, id) {
+  const it = state[c].find(i => i.id === id);
+  if (!it) return;
+  const card = document.querySelector(`#items-${c} .item[data-id="${id}"]`);
+  if (!card) return;
+  const pct = Math.min(100, Math.round(it.farmed / it.total * 100));
+  const done = it.farmed >= it.total;
+  card.className = 'item' + (done ? ' done' : '');
+  card.querySelector('.fv').textContent = fmt(it.farmed);
+  card.querySelector('.item-pct').textContent = pct + '%';
+  const fill = card.querySelector('.track-fill');
+  fill.style.width = pct + '%';
+  fill.className = 'track-fill' + (done ? ' green' : '');
+  const inp = card.querySelector('.fi');
+  if (inp && document.activeElement !== inp) inp.value = it.farmed;
+  const ctrl = card.querySelector('.item-ctrl');
+  if (ctrl) ctrl.style.display = done ? 'none' : 'flex';
+}
+
+// ─── RENDER ────────────────────────────────────────────────────────────────
+function renderCountry(c) {
+  const el = document.getElementById('items-' + c);
+  const items = state[c];
+  el.innerHTML = '';
+
+  if (!items.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-ico">🔬</div><p>Aucun item pour l'instant.<br>Ajoutez les ressources R&amp;D ci-dessus.</p></div>`;
+    updateStats(c);
+    updateTabSub(c);
+    return;
+  }
+
+  items.forEach(it => {
+    const pct = Math.min(100, Math.round(it.farmed / it.total * 100));
+    const done = it.farmed >= it.total;
+    const d = document.createElement('div');
+    d.className = 'item' + (done ? ' done' : '');
+    d.dataset.id = it.id;
+    d.innerHTML = `
+      <div class="item-top">
+        <span class="item-name" title="${x(it.name)}">${x(it.name)}</span>
+        <span class="badge">✓ Terminé</span>
+        <span class="item-frac"><span class="fv">${fmt(it.farmed)}</span> / ${fmt(it.total)}</span>
+        <span class="item-pct">${pct}%</span>
+        <button class="btn-del" onclick="delItem('${c}',${it.id})" title="Supprimer">
+          <svg width="11" height="11" viewBox="0 0 11 11" fill="none">
+            <path d="M1 1l9 9M10 1L1 10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+      <div class="item-bar">
+        <div class="track"><div class="track-fill${done?' green':''}" style="width:${pct}%"></div></div>
+      </div>
+      <div class="item-ctrl" style="display:${done?'none':'flex'}">
+        <span class="ctrl-lbl">Farmed :</span>
+        <button class="step minus" onclick="setFarmed('${c}',${it.id},${it.farmed}-1)">−1</button>
+        <input class="fi" type="number" value="${it.farmed}" min="0" max="${it.total}"
+          onchange="setFarmed('${c}',${it.id},parseInt(this.value))" onclick="this.select()"/>
+        <button class="step" onclick="setFarmed('${c}',${it.id},${it.farmed}+1)">+1</button>
+        <button class="step" onclick="setFarmed('${c}',${it.id},${it.farmed}+10)">+10</button>
+        <button class="step" onclick="setFarmed('${c}',${it.id},${it.farmed}+100)">+100</button>
+      </div>
+      <div class="del-confirm">
+        <span class="del-confirm-msg">Supprimer cet item ?</span>
+        <button class="btn-cno" onclick="delCancel('${c}',${it.id})">Annuler</button>
+        <button class="btn-cyes" onclick="delConfirm('${c}',${it.id})">Supprimer</button>
+      </div>
+    `;
+    el.appendChild(d);
+  });
+
+  updateStats(c);
+  updateTabSub(c);
+}
+
+function updateStats(c) {
+  const items = state[c];
+  const total = items.length;
+  const done = items.filter(i => i.farmed >= i.total).length;
+  const need = items.reduce((s,i) => s+i.total, 0);
+  const farmed = items.reduce((s,i) => s+i.farmed, 0);
+  const pct = need > 0 ? Math.round(farmed/need*100) : 0;
+
+  document.getElementById(`st-${c}-total`).textContent = total;
+  document.getElementById(`st-${c}-done`).textContent = done;
+  const pp = document.getElementById(`st-${c}-pct`);
+  pp.textContent = pct + '%';
+  pp.className = 'prog-pct' + (pct===100?' full':'');
+  const bar = document.getElementById('bar-' + c);
+  bar.style.width = pct + '%';
+  bar.className = 'track-fill' + (pct===100?' green':'');
+  document.getElementById('cnt-' + c).textContent = total;
+}
+
+function updateTabSub(c) {
+  const items = state[c];
+  const done = items.filter(i => i.farmed >= i.total).length;
+  const pct = items.length ? Math.round(items.reduce((s,i)=>s+i.farmed,0) / items.reduce((s,i)=>s+i.total,0)*100) : 0;
+  document.getElementById('tab-sub-' + c).textContent =
+    items.length ? `${done}/${items.length} • ${pct}%` : 'aucun item';
+}
+
+// ─── UTILS ─────────────────────────────────────────────────────────────────
+function fmt(n) { return Number(n).toLocaleString('fr-FR'); }
+function x(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+let tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(tt);
+  tt = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ─── KEYBOARD ──────────────────────────────────────────────────────────────
+COUNTRIES.forEach(c => {
+  document.getElementById('in-' + c + '-name').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('in-' + c + '-total').focus();
+  });
+  document.getElementById('in-' + c + '-total').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addItem(c);
+  });
+});
+
+// ─── INIT ──────────────────────────────────────────────────────────────────
+(async () => {
+  await Promise.all(COUNTRIES.map(loadCountry));
+})();
+</script>
+</body>
+</html>
